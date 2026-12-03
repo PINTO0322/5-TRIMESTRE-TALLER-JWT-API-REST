@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
 const { randomBytes } = require('node:crypto');
-const { readFile } = require('node:fs/promises');
+const { readFileSync, writeFileSync, renameSync } = require('node:fs');
 const path = require('node:path');
 
 const app = express();
@@ -12,6 +12,18 @@ const DATA_FILE = path.join(__dirname, 'data.json');
 
 app.use(express.json());
 app.use(cors());
+
+function leerTareas() {
+    return JSON.parse(readFileSync(DATA_FILE, 'utf8'));
+}
+
+function guardarTareas(tareas) {
+    const archivoTemporal = `${DATA_FILE}.tmp`;
+    const contenido = `${JSON.stringify(tareas, null, 2)}\n`;
+
+    writeFileSync(archivoTemporal, contenido, 'utf8');
+    renameSync(archivoTemporal, DATA_FILE);
+}
 
 app.post('/api/login', (req, res) => {
     const { username, password } = req.body ?? {};
@@ -66,16 +78,13 @@ function verificarToken(req, res, next) {
     next();
 }
 
-app.get('/api/tareas', verificarToken, async (req, res) => {
+app.get('/api/tareas', verificarToken, (req, res) => {
     try {
-        const contenido = await readFile(DATA_FILE, 'utf8');
-        const tareas = JSON.parse(contenido);
-
         return res.status(200).json({
             success: true,
             status: 200,
             message: 'Tareas consultadas correctamente',
-            data: tareas
+            data: leerTareas()
         });
     } catch {
         return res.status(500).json({
@@ -83,6 +92,50 @@ app.get('/api/tareas', verificarToken, async (req, res) => {
             status: 500,
             error: 'Internal Server Error',
             message: 'No se pudieron leer las tareas'
+        });
+    }
+});
+
+app.post('/api/tareas', verificarToken, (req, res) => {
+    const { titulo } = req.body ?? {};
+
+    if (typeof titulo !== 'string' || titulo.trim() === '') {
+        return res.status(400).json({
+            success: false,
+            status: 400,
+            error: 'Bad Request',
+            message: 'El campo "titulo" es obligatorio'
+        });
+    }
+
+    try {
+        const tareas = leerTareas();
+        const ultimoId = tareas.reduce(
+            (mayor, tarea) => Math.max(mayor, tarea.id),
+            0
+        );
+
+        const nuevaTarea = {
+            id: ultimoId + 1,
+            titulo: titulo.trim(),
+            completado: false
+        };
+
+        tareas.push(nuevaTarea);
+        guardarTareas(tareas);
+
+        return res.status(201).json({
+            success: true,
+            status: 201,
+            message: 'Tarea creada con éxito',
+            data: nuevaTarea
+        });
+    } catch {
+        return res.status(500).json({
+            success: false,
+            status: 500,
+            error: 'Internal Server Error',
+            message: 'No se pudo guardar la tarea'
         });
     }
 });
