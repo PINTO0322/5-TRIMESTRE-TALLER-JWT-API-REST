@@ -210,6 +210,50 @@ app.put('/api/tareas/:id', verificarToken, (req, res) => {
     }
 });
 
+app.delete('/api/tareas/:id', verificarToken, (req, res) => {
+    const id = Number(req.params.id);
+
+    if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(id)) {
+        return res.status(400).json({
+            success: false,
+            status: 400,
+            error: 'Bad Request',
+            message: 'El ID debe ser un número entero positivo'
+        });
+    }
+
+    try {
+        const tareas = leerTareas();
+        const indice = tareas.findIndex(tarea => tarea.id === id);
+
+        if (indice === -1) {
+            return res.status(404).json({
+                success: false,
+                status: 404,
+                error: 'Not Found',
+                message: `No se encontró la tarea con ID ${id}`
+            });
+        }
+
+        const [tareaEliminada] = tareas.splice(indice, 1);
+        guardarTareas(tareas);
+
+        return res.status(200).json({
+            success: true,
+            status: 200,
+            message: 'Tarea eliminada con éxito',
+            data: tareaEliminada
+        });
+    } catch {
+        return res.status(500).json({
+            success: false,
+            status: 500,
+            error: 'Internal Server Error',
+            message: 'No se pudo eliminar la tarea'
+        });
+    }
+});
+
 app.listen(PORT, '127.0.0.1', () => {
     console.log(`Servidor del taller JWT en http://127.0.0.1:${PORT}`);
 });
