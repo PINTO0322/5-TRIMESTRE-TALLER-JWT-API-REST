@@ -140,6 +140,76 @@ app.post('/api/tareas', verificarToken, (req, res) => {
     }
 });
 
+app.put('/api/tareas/:id', verificarToken, (req, res) => {
+    const id = Number(req.params.id);
+    const { titulo, completado } = req.body ?? {};
+
+    if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(id)) {
+        return res.status(400).json({
+            success: false,
+            status: 400,
+            error: 'Bad Request',
+            message: 'El ID debe ser un número entero positivo'
+        });
+    }
+
+    const tituloInvalido = titulo !== undefined
+        && (typeof titulo !== 'string' || titulo.trim() === '');
+    const estadoInvalido = completado !== undefined
+        && typeof completado !== 'boolean';
+
+    if (
+        tituloInvalido
+        || estadoInvalido
+        || (titulo === undefined && completado === undefined)
+    ) {
+        return res.status(400).json({
+            success: false,
+            status: 400,
+            error: 'Bad Request',
+            message: 'Envía un título válido, un estado booleano o ambos'
+        });
+    }
+
+    try {
+        const tareas = leerTareas();
+        const tarea = tareas.find(elemento => elemento.id === id);
+
+        if (!tarea) {
+            return res.status(404).json({
+                success: false,
+                status: 404,
+                error: 'Not Found',
+                message: `No se encontró la tarea con ID ${id}`
+            });
+        }
+
+        if (titulo !== undefined) {
+            tarea.titulo = titulo.trim();
+        }
+
+        if (completado !== undefined) {
+            tarea.completado = completado;
+        }
+
+        guardarTareas(tareas);
+
+        return res.status(200).json({
+            success: true,
+            status: 200,
+            message: 'Tarea actualizada correctamente',
+            data: tarea
+        });
+    } catch {
+        return res.status(500).json({
+            success: false,
+            status: 500,
+            error: 'Internal Server Error',
+            message: 'No se pudo actualizar la tarea'
+        });
+    }
+});
+
 app.listen(PORT, '127.0.0.1', () => {
     console.log(`Servidor del taller JWT en http://127.0.0.1:${PORT}`);
 });
